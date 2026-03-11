@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FAMLY KEAR | Smart Attendance System</title>
+    
+    <script src="https://unpkg.com/html5-qrcode"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --primary: #4f46e5;
+            --primary-light: #eef2ff;
+            --success: #10b981;
+            --danger: #ef4444;
+            --dark: #1e293b;
+            --gray: #64748b;
+            --bg: #f8fafc;
+            --surface: #ffffff;
+        }
+
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            margin: 0;
+            background-color: var(--bg);
+            color: var(--dark);
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        aside {
+            width: 280px;
+            background: var(--surface);
+            border-right: 1px solid #e2e8f0;
+            display: flex;
+            flex-direction: column;
+            padding: 24px;
+            z-index: 100;
+        }
+
+        .logo-area {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 40px;
+        }
+
+        .logo-img {
+            width: 50px;
+            height: 50px;
+            border-radius: 12px;
+            object-fit: cover;
+            border: 1px solid #e2e8f0;
+        }
+
+        .brand-name {
+            font-weight: 700;
+            font-size: 1.1rem;
+            letter-spacing: -0.5px;
+        }
+
+        .menu-list { list-style: none; padding: 0; margin: 0; flex-grow: 1; }
+
+        .menu-item {
+            padding: 14px 18px;
+            margin-bottom: 8px;
+            border-radius: 14px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-weight: 600;
+            color: var(--gray);
+            transition: all 0.2s ease;
+        }
+
+        .menu-item:hover { background: var(--primary-light); color: var(--primary); }
+        .menu-item.active { background: var(--primary); color: white; box-shadow: 0 10px 15px -3px rgba(79, 70, 229, 0.3); }
+
+        main { flex: 1; overflow-y: auto; padding: 40px; position: relative; }
+
+        .section { display: none; animation: fadeIn 0.3s ease-out; }
+        .section.active { display: block; }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(5px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; margin-bottom: 30px; }
+        .stat-card { background: var(--surface); padding: 24px; border-radius: 20px; border: 1px solid #f1f5f9; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); }
+        .stat-val { font-size: 2.2rem; font-weight: 700; display: block; }
+        .stat-label { color: var(--gray); font-size: 0.9rem; font-weight: 600; }
+
+        /* Scanner Styling */
+        .scanner-container { max-width: 600px; margin: 0 auto; text-align: center; }
+        #reader {
+            width: 100%;
+            border-radius: 24px;
+            overflow: hidden;
+            background: #000;
+            border: none !important;
+            box-shadow: 0 20px 25px -5px rgba(0,0,0,0.2);
+            min-height: 350px;
+        }
+
+        #reader video { transform: scaleX(-1) !important; width: 100% !important; height: auto !important; }
+
+        .mode-toggle { display: flex; gap: 10px; margin-bottom: 25px; }
+        .mode-btn { flex: 1; padding: 18px; border: 2px solid #e2e8f0; border-radius: 16px; font-weight: 700; cursor: pointer; background: white; transition: 0.3s; }
+        .mode-btn.in.active { background: var(--success); color: white; border-color: var(--success); }
+        .mode-btn.out.active { background: var(--danger); color: white; border-color: var(--danger); }
+
+        .table-card { background: var(--surface); border-radius: 20px; overflow: hidden; border: 1px solid #f1f5f9; }
+        table { width: 100%; border-collapse: collapse; }
+        th { background: #f8fafc; padding: 16px; text-align: left; color: var(--gray); font-size: 0.8rem; font-weight: 700; text-transform: uppercase; }
+        td { padding: 18px 16px; border-bottom: 1px solid #f1f5f9; font-size: 0.95rem; }
+
+        .badge { padding: 6px 12px; border-radius: 10px; font-size: 0.75rem; font-weight: 800; }
+        .bg-in { background: #dcfce7; color: #059669; }
+        .bg-out { background: #fee2e2; color: #dc2626; }
+
+        #status-popup {
+            position: fixed; top: 30px; right: 30px; padding: 20px 35px;
+            border-radius: 20px; color: white; font-weight: 700; display: none;
+            z-index: 1000; box-shadow: 0 25px 30px -5px rgba(0,0,0,0.3);
+        }
+    </style>
+</head>
+<body>
+
+    <aside>
+        <div class="logo-area">
+            <img src="loggos.jpeg" alt="Logo" class="logo-img" onerror="this.src='https://via.placeholder.com/50?text=FK'">
+            <div class="brand-name">FAMLY KEAR</div>
+        </div>
+        <ul class="menu-list">
+            <li class="menu-item active" onclick="navTo('dashboard', this)"><span>🏠</span> Dashboard</li>
+            <li class="menu-item" onclick="navTo('scan', this)"><span>📷</span> Scan Absensi</li>
+            <li class="menu-item" onclick="navTo('data', this)"><span>👥</span> Data Keluarga</li>
+            <li class="menu-item" onclick="navTo('rekap', this)"><span>📊</span> Laporan Rekap</li>
+        </ul>
+    </aside>
+
+    <main>
+        <div id="status-popup"></div>
+
+        <div id="dashboard" class="section active">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 35px;">
+                <h2>Ringkasan Hari Ini</h2>
+                <div id="live-clock" style="font-weight: 700; color: var(--primary);"></div>
+            </div>
+            <div class="stats-grid">
+                <div class="stat-card"><span class="stat-label">Total Anggota</span><span class="stat-val">4</span></div>
+                <div class="stat-card" style="border-left: 5px solid var(--success);"><span class="stat-label">Hadir Hari Ini</span><span class="stat-val" id="count-in">0</span></div>
+                <div class="stat-card" style="border-left: 5px solid var(--danger);"><span class="stat-label">Belum Absen</span><span class="stat-val" id="count-pending">4</span></div>
+            </div>
+            <h3>Aktivitas Terbaru</h3>
+            <div class="table-card">
+                <table>
+                    <thead><tr><th>Nama</th><th>Status</th><th>Waktu</th></tr></thead>
+                    <tbody id="recent-logs-body"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div id="scan" class="section">
+            <div class="scanner-container">
+                <div class="mode-toggle">
+                    <button class="mode-btn in active" id="btn-in" onclick="changeMode('MASUK')">MASUK</button>
+                    <button class="mode-btn out" id="btn-out" onclick="changeMode('KELUAR')">KELUAR</button>
+                </div>
+                <div id="reader"></div>
+                <p style="color: var(--gray); margin-top: 20px; font-weight: 600;">Kamera Siap Scan</p>
+            </div>
+        </div>
+
+        <div id="data" class="section">
+            <h2>Data Keluarga</h2>
+            <div class="table-card">
+                <table>
+                    <thead><tr><th>NDK</th><th>Nama</th><th>Identitas</th></tr></thead>
+                    <tbody id="family-list"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div id="rekap" class="section">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px;">
+                <h2>Riwayat Absensi</h2>
+                <button onclick="hapusSemua()" style="border: 1px solid var(--danger); color: var(--danger); background: none; padding: 10px 20px; border-radius: 12px; cursor: pointer;">Reset Data</button>
+            </div>
+            <div class="table-card">
+                <table>
+                    <thead><tr><th>Tanggal & Jam</th><th>Nama</th><th>Status</th></tr></thead>
+                    <tbody id="rekap-list"></tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        const DB_KELUARGA = {
+            "107209340": { nama: "MUHAMMAD DWI RISQI MAULANA", identitas: "ANAK KEDUA" },
+            "107203904": { nama: "ALUNG KUSMANINGRUM", identitas: "ANAK PERTAMA" },
+            "107204903": { nama: "MOCH SUYITNO", identitas: "AYAH" },
+            "107209430": { nama: "ENDANG SUNARTI", identitas: "IBU" }
+        };
+
+        let currentMode = "MASUK";
+        let logs = JSON.parse(localStorage.getItem('fk_logs')) || [];
+        let html5QrCode;
+
+        // Fungsi Utama untuk Menyalakan Kamera Tanpa Dimatikan Lagi
+        async function startCameraAlways() {
+            if (!html5QrCode) {
+                html5QrCode = new Html5Qrcode("reader");
+            }
+            
+            // Cek apakah kamera sudah berjalan
+            if (html5QrCode.getState() !== 2) { 
+                try {
+                    await html5QrCode.start(
+                        { facingMode: "user" },
+                        { fps: 25, qrbox: 250 },
+                        onScanSuccess
+                    );
+                } catch (err) {
+                    console.error("Gagal Kamera:", err);
+                }
+            }
+        }
+
+        function onScanSuccess(decodedText) {
+            const popup = document.getElementById('status-popup');
+            if (popup.style.display === 'block') return;
+
+            const user = DB_KELUARGA[decodedText.trim()];
+            if (user) {
+                showPopup(`✅ ${user.nama} BERHASIL ${currentMode}`, 'var(--success)');
+                playVoice(user.nama);
+                saveLog(decodedText, user);
+            } else {
+                showPopup(`❌ NDK ${decodedText} TIDAK TERDAFTAR!`, 'var(--danger)');
+            }
+        }
+
+        function saveLog(ndk, user) {
+            const now = new Date();
+            logs.unshift({
+                nama: user.nama,
+                status: currentMode,
+                ndk: ndk,
+                tgl: now.toLocaleDateString('id-ID'),
+                jam: now.toLocaleTimeString('id-ID', {hour:'2-digit', minute:'2-digit', second:'2-digit'})
+            });
+            localStorage.setItem('fk_logs', JSON.stringify(logs));
+            updateDashboard();
+        }
+
+        function navTo(id, el) {
+            document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+            document.querySelectorAll('.menu-item').forEach(m => m.classList.remove('active'));
+            el.classList.add('active');
+
+            // Kita TIDAK mematikan kamera di sini.
+            // Cukup panggil fungsi start untuk memastikan kamera aktif saat di menu scan.
+            if (id === 'scan') {
+                startCameraAlways();
+            }
+
+            if(id === 'dashboard') updateDashboard();
+            if(id === 'data') renderFamily();
+            if(id === 'rekap') renderRekap();
+        }
+
+        function updateDashboard() {
+            const today = new Date().toLocaleDateString('id-ID');
+            const todayIn = [...new Set(logs.filter(l => l.tgl === today && l.status === 'MASUK').map(l => l.ndk))].length;
+            document.getElementById('count-in').innerText = todayIn;
+            document.getElementById('count-pending').innerText = 4 - todayIn;
+            
+            document.getElementById('recent-logs-body').innerHTML = logs.slice(0, 5).map(l => `
+                <tr><td><b>${l.nama}</b></td><td><span class="badge ${l.status==='MASUK'?'bg-in':'bg-out'}">${l.status}</span></td><td>${l.jam}</td></tr>
+            `).join('');
+        }
+
+        function renderRekap() {
+            document.getElementById('rekap-list').innerHTML = logs.map(l => `
+                <tr><td><small>${l.tgl} | ${l.jam}</small></td><td><b>${l.nama}</b></td><td><span class="badge ${l.status==='MASUK'?'bg-in':'bg-out'}">${l.status}</span></td></tr>
+            `).join('');
+        }
+
+        function renderFamily() {
+            document.getElementById('family-list').innerHTML = Object.keys(DB_KELUARGA).map(k => `
+                <tr><td><code>${k}</code></td><td><b>${DB_KELUARGA[k].nama}</b></td><td>${DB_KELUARGA[k].identitas}</td></tr>
+            `).join('');
+        }
+
+        function playVoice(name) {
+            const s = new SpeechSynthesisUtterance(`${name} TELAH TERVERIFIKASI`);
+            s.lang = 'id-ID';
+            window.speechSynthesis.speak(s);
+        }
+
+        function showPopup(m, c) {
+            const p = document.getElementById('status-popup');
+            p.innerText = m; p.style.backgroundColor = c; p.style.display = 'block';
+            setTimeout(() => p.style.display = 'none', 3000);
+        }
+
+        function changeMode(m) {
+            currentMode = m;
+            document.getElementById('btn-in').classList.toggle('active', m === 'MASUK');
+            document.getElementById('btn-out').classList.toggle('active', m === 'KELUAR');
+        }
+
+        function hapusSemua() {
+            if(confirm('Reset semua riwayat?')) {
+                logs = []; localStorage.removeItem('fk_logs');
+                renderRekap(); updateDashboard();
+            }
+        }
+
+        setInterval(() => {
+            document.getElementById('live-clock').innerText = new Date().toLocaleString('id-ID');
+        }, 1000);
+
+        // Langsung nyalakan kamera saat aplikasi dibuka pertama kali
+        startCameraAlways();
+        updateDashboard();
+    </script>
+</body>
+</html>
